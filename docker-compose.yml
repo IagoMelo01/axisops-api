@@ -1,0 +1,64 @@
+services:
+  app:
+    build: .
+    container_name: axisops-api
+    restart: always
+    ports:
+      - "8000:80"
+    volumes:
+      - storage:/var/www/html/storage
+      - cache:/var/www/html/bootstrap/cache
+    env_file:
+      - .env
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/api/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  db:
+    image: mysql:8.0
+    container_name: axisops-db
+    restart: always
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -p${DB_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin:latest
+    container_name: axisops-phpmyadmin
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      PMA_ABSOLUTE_URI: https://phpmyadmin.farmevo.com.br/
+      UPLOAD_LIMIT: 256M
+      MEMORY_LIMIT: 512M
+    # publica só na loopback; Nginx faz o proxy reverso para o subdomínio
+    ports:
+      - "127.0.0.1:8081:80"
+
+volumes:
+  db_data:
+  storage:
+  cache:
